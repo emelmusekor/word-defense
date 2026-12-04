@@ -153,7 +153,7 @@ function skillCd(S, id) { return SKILLS[id].cd * (S.fid === 'skill' ? .7 : 1); }
 function curAi(q) { return q.useFb && q.fb ? q.fb.ai : q.ai; }
 function nextQ(S) {
   var q = null, spec = S.spec, due = S.redoQ.length && S.redoQ[0].due <= S.qn;
-  if (due) { var r = S.redoQ.shift(); q = JSON.parse(JSON.stringify(r.q)); q.again = 1; q.wrong = 0; q.pos = 0; q.used = []; q.dis = {}; if (q.type === 'pick') { var right = q.choices[q.ai]; q.choices = QG.shuffle(q.choices, S.rng); q.ai = q.choices.indexOf(right) < 0 ? q.choices.map(function (c) { return c.t; }).indexOf(right.t) : q.choices.indexOf(right); if (q.fb) { var fr = q.fb.choices[q.fb.ai]; q.fb.choices = QG.shuffle(q.fb.choices, S.rng); q.fb.ai = q.fb.choices.map(function (c) { return c.t; }).indexOf(fr.t); } } }
+  if (due) { var r = S.redoQ.shift(); q = JSON.parse(JSON.stringify(r.q)); q.again = 1; q.reveal = 0; q.hint = 0; q.wrong = 0; q.pos = 0; q.used = []; q.dis = {}; if (q.type === 'pick') { var right = q.choices[q.ai]; q.choices = QG.shuffle(q.choices, S.rng); q.ai = q.choices.indexOf(right) < 0 ? q.choices.map(function (c) { return c.t; }).indexOf(right.t) : q.choices.indexOf(right); if (q.fb) { var fr = q.fb.choices[q.fb.ai]; q.fb.choices = QG.shuffle(q.fb.choices, S.rng); q.fb.ai = q.fb.choices.map(function (c) { return c.t; }).indexOf(fr.t); } } }
   else {
     var kinds = spec.qk, kind = kinds[Math.floor(S.rng() * kinds.length)], avoid = {}; S.recent.forEach(function (k) { avoid[k] = 1; });
     var prefer = {}; /* 아직 못 익힌 것을 더 자주 */
@@ -186,14 +186,17 @@ function correct(S) {
   nextQ(S);
 }
 function answerPick(S, i) {
-  var q = S.q; if (S.over || !q || q.type !== 'pick' || q.dis[i]) return false;
+  var q = S.q; if (S.over || !q || q.type !== 'pick' || q.dis[i] || q.reveal) return false;
   if (i === curAi(q)) { correct(S); return true; }
-  q.dis[i] = 1; q.wrong++; penalty(S); return false;
+  /* 틀리면: 정답을 잠깐 보여 주고 다음 문제로 (같은 문제는 몇 문제 뒤에 다시) */
+  q.dis[i] = 1; q.wrong++; penalty(S); q.reveal = S.t + 1.1;
+  if (!q.again) S.redoQ.push({ q: JSON.parse(JSON.stringify(q)), due: S.qn + 3 });
+  return false;
 }
 function tapTile(S, i) {
   var q = S.q; if (S.over || !q || q.type !== 'build' || q.used[i]) return false;
-  if (q.tiles[i] === q.ans[q.pos]) { q.used[i] = true; q.pos++; S.ev.push({ t: 'tile' }); if (q.pos >= q.ans.length) correct(S); return true; }
-  q.wrong++; penalty(S); S.ev.push({ t: 'tilebad', i: i }); return false;
+  if (q.tiles[i] === q.ans[q.pos]) { q.used[i] = true; q.pos++; q.hint = 0; S.ev.push({ t: 'tile' }); if (q.pos >= q.ans.length) correct(S); return true; }
+  q.wrong++; penalty(S); q.hint = S.t + 1.2; S.ev.push({ t: 'tilebad', i: i }); return false;
 }
 function clearTiles(S) { var q = S.q; if (q && q.type === 'build') { q.pos = 0; q.used = []; } }
 function undoTile(S) { var q = S.q; if (q && q.type === 'build' && q.pos > 0) { q.pos--; var t = q.ans[q.pos]; for (var i = q.tiles.length - 1; i >= 0; i--) if (q.used[i] && q.tiles[i] === t) { q.used[i] = false; break; } } }
@@ -254,6 +257,8 @@ function step(S, dt) {
   if (S.over) return; S.t += dt;
   if (S.surge > 0) S.surge -= dt; if (S.freeze > 0) S.freeze -= dt; if (S.calm > 0) S.calm -= dt;
   for (var id in S.cd) if (S.cd[id] > 0) S.cd[id] -= dt;
+  if (S.q && S.q.reveal && S.t >= S.q.reveal) nextQ(S);
+  if (S.q && S.q.hint && S.t >= S.q.hint) { S.q.hint = 0; S.ev.push({ t: 'q' }); }
   /* 끝없는 방어: 파도가 계속 와요 */
   if (S.endless && S.t >= S.waveAt) {
     S.endlessWave++; var w = S.endlessWave, n = 6 + Math.floor(w * 1.8), gap = Math.max(1.0, 2.8 - w * .07);

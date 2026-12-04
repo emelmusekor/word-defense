@@ -3,7 +3,7 @@
 'use strict';
 var WD = window.WD, CORE = window.CORE, QG = window.QG, A = window.ART, C = window.ENG_CONTENT, G = WD.G, store = WD.store, SFX = WD.SFX, ICON = A.ICON;
 var $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
-var qs = new URLSearchParams(location.search), wallet = WD.wallet();
+var qs = new URLSearchParams(location.search), wallet = WD.wallet(), fails = WD.fails;
 var sel = Object.assign({ g: 4, u: 1 }, store.get('sel', {})); if (sel.g !== 4 && sel.g !== 6) sel.g = 4; if (!(sel.u >= 1 && sel.u <= 12)) sel.u = 1;
 function saveSel() { store.set('sel', sel); }
 var screens = ['title', 'rounds', 'game', 'shop'];
@@ -137,12 +137,13 @@ function renderQ() {
   if (q.type === 'pick') {
     var list = fb ? q.fb.choices : q.choices, long = list.some(function (c) { return c.t.length > 17 && !c.big; });
     ch.className = long ? 'c1' : list.length === 4 ? 'c2' : list.length === 2 ? 'c2' : 'c3'; if (list.some(function (c) { return c.big; })) ch.className += ' bigc';
-    list.forEach(function (c, i) { var b = el('button', 'ch' + (c.big ? ' emoC' : '') + (q.dis[i] ? ' wrong' : '')); b.innerHTML = '<kbd>' + (i + 1) + '</kbd><span></span>'; b.children[1].textContent = c.t; b.disabled = !!q.dis[i]; b.onclick = function () { pickChoice(i); }; ch.appendChild(b); });
+    list.forEach(function (c, i) { var isR = q.reveal && i === CORE.curAi(q), b = el('button', 'ch' + (c.big ? ' emoC' : '') + (q.dis[i] ? ' wrong' : '') + (isR ? ' right' : '')); b.innerHTML = '<kbd>' + (i + 1) + '</kbd><span></span>'; b.children[1].textContent = c.t; b.disabled = !!q.dis[i] || !!q.reveal; b.onclick = function () { pickChoice(i); }; ch.appendChild(b); });
   } else {
     sl.className = q.letters ? 'slots letters' : 'slots words';
     q.ans.forEach(function (t, i) { var s = el('span', 'sl' + (i < q.pos ? ' on' : i === q.pos ? ' cur' : '')); s.textContent = i < q.pos ? t : ''; sl.appendChild(s); });
     ch.className = 'tiles ' + (q.letters ? 'tl' : 'tw');
-    q.tiles.forEach(function (t, i) { var b = el('button', 'tile' + (q.used[i] ? ' used' : '')); b.textContent = t; b.onclick = function () { pickTile(i); }; ch.appendChild(b); });
+    var hi = -1; if (q.hint) for (var hj = 0; hj < q.tiles.length; hj++) if (!q.used[hj] && q.tiles[hj] === q.ans[q.pos]) { hi = hj; break; }
+    q.tiles.forEach(function (t, i) { var b = el('button', 'tile' + (q.used[i] ? ' used' : '') + (i === hi ? ' hint' : '')); b.textContent = t; b.onclick = function () { pickTile(i); }; ch.appendChild(b); });
   }
   if (q.listen && !fb && !G.auto) setTimeout(function () { if (S.q === q) WD.say(q.say); }, 250);
 }
@@ -220,11 +221,11 @@ function finish() {
   showResult(res);
   document.title = 'END ' + (S.win ? 'win' : 'lose') + ' g' + g + 'u' + u + 'r' + (ri + 1) + ' st' + res.stars + ' t' + Math.round(S.t) + ' leaks' + S.leaks + ' kills' + S.kills + ' e' + S.earned;
   if (!window.__res) window.__res = []; window.__res.push({ g: g, u: u, ri: ri + 1, win: S.win, stars: res.stars, t: Math.round(S.t), leaks: S.leaks, kills: S.kills, earned: S.earned, answered: S.answered, wrong: S.wrongN, k: S.spec.id });
-  if (G.auto !== null && qs.has('all')) { setTimeout(function () { autoNext(); }, 250); }
+  if ((G.auto !== null || G.asplayer) && qs.has('all')) { setTimeout(function () { autoNext(); }, 250); }
 }
 function saveProgAll(g) { WD.store.set('prog' + g, WD.progOf(g)); }
 function autoNext() {
-  var r = window.__res, n = r.length, m = qs.get('auto') || 'good', adv = G.S.win || m === 'bad' || m === 'idle', nxt = G.ri + (adv ? 1 : 0);
+  var r = window.__res, n = r.length, m = G.asplayer ? 'good' : (qs.get('auto') || 'good'), adv = G.S.win || m === 'bad' || m === 'idle', nxt = G.ri + (adv ? 1 : 0);
   if (nxt > 15 || n >= 24 || G.endless) { var ok = r.filter(function (x) { return x.win; }).length; document.title = 'ALLDONE g' + G.grade + 'u' + G.unit + ' n=' + n + ' wins=' + ok + ' time=' + Math.round(r.reduce(function (a2, x) { return a2 + x.t; }, 0)); return; }
   play(G.grade, G.unit, nxt);
 }
@@ -286,12 +287,22 @@ function renderShop() {
 }
 
 /* ---------- 반복 ---------- */
-var last = 0, tAnim = 0, sinceHud = 0;
+var last = 0, tAnim = 0, sinceHud = 0, drv = { at: 0, qn: -1 };
+/* ?asplayer: 입력만 자동, 나머지는 직접 플레이와 같은 길(G.auto===null)로 */
+function driver(S) {
+  if (S.over || G.paused) return; var q = S.q; if (!q || q.reveal) return;
+  if (drv.qn !== S.qn) { drv.qn = S.qn; drv.at = S.t + 1.2 + Math.random() * 1.2; }
+  if (S.t >= drv.at) { drv.at = S.t + (q.type === 'build' ? .35 : 1.5);
+    if (q.type === 'pick') pickChoice(CORE.curAi(q)); else { for (var i = 0; i < q.tiles.length; i++) if (!q.used[i] && q.tiles[i] === q.ans[q.pos]) { pickTile(i); break; } } }
+  if (!driver.sp || S.t >= driver.sp) { driver.sp = S.t + 1.5; var free = -1; for (var p = 0; p < S.P.pads.length; p++) if (!S.towers[p]) { free = p; break; }
+    if (free >= 0 && S.energy >= 6) { openMenu(free); var b = document.querySelector('#menu .tb:not(.poor):not(.lock)'); if (b) b.click(); else closeMenu(); }
+    else if (S.energy >= 14) { var T = S.towers.filter(function (x) { return x && x.lv < CORE.maxLv(S); })[0]; if (T) { openMenu(T.pad); var u2 = document.querySelector('#menu .tb.up:not(.poor):not(.max)'); if (u2) u2.click(); closeMenu(); } } }
+}
 function frame(ts) {
   requestAnimationFrame(frame); var dt0 = Math.min(.1, (ts - last) / 1000 || 0); last = ts; tAnim += dt0;
   if (G.screen === 'title') { var hc = $('#hero'); if (hc.clientWidth > 10) { var dpr = Math.min(2, window.devicePixelRatio || 1), w = hc.clientWidth, h = hc.clientHeight; if (hc.width !== Math.round(w * dpr)) { hc.width = Math.round(w * dpr); hc.height = Math.round(h * dpr); } var c = hc.getContext('2d'), k = Math.max(w / 960, h / 540); c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (w - 960 * k) / 2, dpr * (h - 540 * k) / 2); heroStep(dt0); WD.drawArena(c, heroS, tAnim, { dt: dt0 }); } }
   else if (G.screen === 'game' && G.S) {
-    var S = G.S; if (!G.paused && !S.over) { var dt = dt0 * (G.fast || 1); while (dt > 1e-6 && !S.over) { var d = Math.min(.05, dt); dt -= d; if (G.bot) CORE.botTick(S, G.bot); CORE.step(S, d); if (S.ev.length) handleEvents(S); } }
+    var S = G.S; if (!G.paused && !S.over) { var dt = dt0 * (G.fast || 1); while (dt > 1e-6 && !S.over) { var d = Math.min(.05, dt); dt -= d; if (G.bot) CORE.botTick(S, G.bot); else if (G.asplayer) driver(S); CORE.step(S, d); if (S.ev.length) handleEvents(S); } }
     if (S.ev.length) handleEvents(S); if (dirtyQ) renderQ(); updateHud(); WD.render(S, tAnim, { selPad: menuPad, dt: dt0 });
     if (S.over && !G.reported) finish();
   }
@@ -323,7 +334,7 @@ document.addEventListener('keydown', function (ev) {
 /* ---------- 시작 ---------- */
 (function init() {
   if (qs.get('g')) { var g = +qs.get('g'); if (g === 4 || g === 6) sel.g = g; }
-  if (qs.get('auto') !== null) { G.auto = qs.get('auto') || 'good'; WD.setAuto(G.auto); } G.fast = +qs.get('fast') || 1;
+  if (qs.has('asplayer')) { G.asplayer = true; } else if (qs.get('auto') !== null) { G.auto = qs.get('auto') || 'good'; WD.setAuto(G.auto); } G.fast = +qs.get('fast') || 1;
   refreshSnd(); if (qs.has('mute')) WD.setSnd(false);
   renderTitle(); show('title'); WD.layout();
   try { CL.mount($('#clHost')); CL.ready(function (i) { if (i.grade && !qs.get('g')) { sel.g = i.grade; saveSel(); if (G.screen === 'title') renderTitle(); } }); } catch (e) {}

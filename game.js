@@ -4,7 +4,8 @@
 var QG = window.QG, CORE = window.CORE, A = window.ART, C = window.ENG_CONTENT;
 var $ = function (s) { return document.querySelector(s); };
 var WD = window.WD = {};
-window.onerror = function (m, s, l) { document.title = 'ERR ' + m + ' @' + (s || '').split('/').pop() + ':' + l; };
+window.__err = [];
+window.onerror = function (m, s, l) { (window.__err = window.__err || []).push(m + ' @' + (s || '').split('/').pop() + ':' + l); document.title = 'ERR ' + m + ' @' + (s || '').split('/').pop() + ':' + l; };
 var rnd = function (n) { return Math.floor(Math.random() * n); };
 
 /* ---------- 저장 ---------- */
@@ -26,7 +27,7 @@ var FRIEND_AT = { 0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 6: 5, 7: 6, 8: 7, 9: 8, 11: 9, 1
 WD.FRIEND_AT = FRIEND_AT;
 WD.friendRound = function (idx) { for (var r in FRIEND_AT) if (FRIEND_AT[r] === idx) return +r + 1; return 0; };
 WD.PERM_COST = [20, 40, 70, 110]; WD.SKIN_COST = [0, 30, 60, 90];
-var fails = store.get('fails', {});
+var fails = WD.fails = store.get('fails', {});
 
 /* ---------- 소리 ---------- */
 var sndOn = store.get('snd', true), ac = null, auto = null;

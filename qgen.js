@@ -53,8 +53,9 @@ var total = function (g, u) { var U = units(g)[u - 1]; return U.words.length + U
 /* 고유명사(문장 가운데에 대문자로 나오는 말) */
 var PROPER = {};
 ['g4', 'g6'].forEach(function (k) { C[k].forEach(function (U) { U.sentences.concat(U.qa.map(function (x) { return { en: x.q }; }), U.qa.map(function (x) { return { en: x.a }; })).forEach(function (s) {
-  s.en.split(' ').forEach(function (t, i) { var p = strip(t); if (i > 0 && /^[A-Z]/.test(p) && p !== 'I' && !/^I'/.test(p)) PROPER[p] = 1; });
+  var tk = s.en.split(' '); tk.forEach(function (t, i) { var p = strip(t); if (i > 0 && !/[.?!]$/.test(tk[i - 1]) && /^[A-Z]/.test(p) && p !== 'I' && !/^I'/.test(p)) PROPER[p] = 1; });
 }); }); });
+['How', 'What', 'Thank', "It's", 'Stay', 'Number', 'Bus', 'Subway', 'Hanok', 'Ti', 'A'].forEach(function (w) { delete PROPER[w]; });
 function strip(t) { return t.replace(/[.,?!]+$/g, '').replace(/^[.,?!]+/g, ''); }
 function lowerTok(t, first) { var p = strip(t); if (p === 'I' || /^I'/.test(p) || PROPER[p]) return p; return first ? p.charAt(0).toLowerCase() + p.slice(1) : p; }
 function capFirst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -123,7 +124,7 @@ function qFirst(g, u, w, nc, rng, miss) { // 첫 글자 / 빠진 글자
 }
 
 /* ---- 문장 문제 ---- */
-function sentTiles(s) { var toks = s.en.split(' '); return toks.map(function (t, i) { return lowerTok(t, i === 0); }); }
+function sentTiles(s) { var toks = s.en.split(' '); return toks.map(function (t, i) { return lowerTok(t, i === 0 || /[.?!]$/.test(toks[i - 1])); }); }
 function qOrder(g, u, s, rng, kind) {
   var tk = sentTiles(s), sh = shuffle(tk, rng), n = 0;
   while (sh.join(' ') === tk.join(' ') && n++ < 8) sh = shuffle(tk, rng);
@@ -153,12 +154,12 @@ function qListenS(g, u, s, nc, rng) {
 }
 function qBlank(g, u, s, nc, rng) {
   var toks = s.en.split(' '), cand = [];
-  toks.forEach(function (t, i) { var p = strip(t); if (i > 0 && p.length >= 3 && !PROPER[p] && p !== 'I' && !/^I'/.test(p)) cand.push(i); });
+  toks.forEach(function (t, i) { var p = strip(t); if (i > 0 && p.length >= 3 && /^[a-z]/.test(p) && !PROPER[p] && p !== 'I' && !/^I'/.test(p)) cand.push(i); });
   if (!cand.length) toks.forEach(function (t, i) { if (i === toks.length - 1 && strip(t).length >= 2) cand.push(i); });
   if (!cand.length) return null;
   var i = pick(cand, rng), ans = lowerTok(toks[i], false), unitToks = {};
   Sn(g, u).forEach(function (x) { x.en.split(' ').forEach(function (t) { unitToks[strip(t).toLowerCase()] = 1; }); });
-  var pool = {}; units(g).forEach(function (U, ui) { if (ui + 1 === u) return; U.sentences.forEach(function (x) { x.en.split(' ').forEach(function (t, j) { var p = lowerTok(t, j === 0); if (p.length >= 2 && !PROPER[p] && p !== 'I' && !/^I'/.test(p) && !unitToks[p.toLowerCase()] && p.toLowerCase() !== ans.toLowerCase() && !/'/.test(p) === !/'/.test(ans)) pool[p] = 1; }); }); });
+  var pool = {}; units(g).forEach(function (U, ui) { if (ui + 1 === u) return; U.sentences.forEach(function (x) { x.en.split(' ').forEach(function (t, j) { var p = lowerTok(t, j === 0); if (p.length >= 2 && /^[a-z]/.test(p) && !PROPER[p] && p !== 'I' && !/^I'/.test(p) && !unitToks[p.toLowerCase()] && p.toLowerCase() !== ans.toLowerCase() && !/'/.test(p) === !/'/.test(ans)) pool[p] = 1; }); }); });
   var ds = byLen(Object.keys(pool), ans.length, rng, function (x) { return x; }).slice(0, nc - 1);
   if (ds.length < nc - 1) return null;
   var show = toks.map(function (t, j) { if (j !== i) return t; var m = /^([^A-Za-z']*)(.*?)([.,?!]*)$/.exec(t); return m[1] + '____' + m[3]; }).join(' ');
@@ -166,13 +167,15 @@ function qBlank(g, u, s, nc, rng) {
 }
 function firstWord(t) { return t.split(' ')[0].toLowerCase().replace(/[^a-z']/g, ''); }
 function qQa(g, u, qa, nc, rng, rev) {
-  var own = QAs(g, u), ownA = {}; own.filter(function (x) { return x.q === qa.q; }).forEach(function (x) { ownA[x.a] = 1; });
-  var fw = firstWord(qa.q), pool = [];
-  units(g).forEach(function (U, ui) { if (ui + 1 === u) return; U.qa.forEach(function (x) { if (firstWord(x.q) !== fw && !ownA[x.a]) pool.push(x); }); });
-  if (!rev) { var d = uniqBy(byLen(pool, qa.a.length, rng, function (x) { return x.a; }), function (x) { return x.a; }).slice(0, nc - 1); if (d.length < nc - 1) return null;
+  var ownA = {}; QAs(g, u).filter(function (x) { return x.q === qa.q; }).forEach(function (x) { ownA[x.a] = 1; });
+  var fw = firstWord(qa.q), same = [], other = [];
+  units(g).forEach(function (U, ui) { U.qa.forEach(function (x) { if (firstWord(x.q) !== fw && !ownA[x.a]) (ui + 1 === u ? same : other).push(x); }); });
+  function take(list, f, len) { var out = uniqBy(byLen(list, len, rng, f), f), r = out.slice(0, nc - 1); return r; }
+  function fill(f, len, extraOk) { var a1 = take(same.filter(extraOk), f, len); if (a1.length < nc - 1) { var have = {}; a1.forEach(function (x) { have[f(x)] = 1; }); a1 = a1.concat(take(other.filter(extraOk), f, len).filter(function (x) { return !have[f(x)]; })).slice(0, nc - 1); } return a1; }
+  if (!rev) { var d = fill(function (x) { return x.a; }, qa.a.length, function () { return true; }); if (d.length < nc - 1) return null;
     return mkPick({ k: 'qa', key: 'q:' + qa.q + '|' + qa.a, show: qa.a, tier: 5, text: qa.q, sub: qa.ko[0], say: qa.q }, { t: qa.a }, d.map(function (x) { return { t: x.a }; }), rng); }
   var sameAns = {}; units(g).forEach(function (U) { U.qa.forEach(function (x) { if (x.a === qa.a) sameAns[firstWord(x.q)] = 1; }); });
-  var pq = pool.filter(function (x) { return !sameAns[firstWord(x.q)]; }), d2 = uniqBy(byLen(pq, qa.q.length, rng, function (x) { return x.q; }), function (x) { return x.q; }).filter(function (x) { return x.q !== qa.q; }).slice(0, nc - 1);
+  var d2 = fill(function (x) { return x.q; }, qa.q.length, function (x) { return !sameAns[firstWord(x.q)] && x.q !== qa.q; });
   if (d2.length < nc - 1) return null;
   return mkPick({ k: 'qa2', key: 'q:' + qa.q + '|' + qa.a, show: qa.q, tier: 5, text: qa.a, sub: qa.ko[1], say: qa.a }, { t: qa.q }, d2.map(function (x) { return { t: x.q }; }), rng);
 }
@@ -192,7 +195,7 @@ function make(g, u, kind, rng, o) {
     else if (kind === 'first' || kind === 'miss') { var wf = W.filter(function (w) { return /^[a-z]+$/.test(w.en) && w.en.length >= 3; }); if (wf.length) q = qFirst(g, u, choose(wf, function (w) { return 'w:' + w.en; }), nc, rng, kind === 'miss'); }
     else if (kind === 'short') { var ss = S.filter(function (s) { var n = s.en.split(' ').length; return n >= 2 && n <= 5; }); if (ss.length >= 2) q = qOrder(g, u, choose(ss, function (s) { return 's:' + s.en; }), rng, 'short'); }
     else if (kind === 'order') { var so = S.filter(function (s) { var n = s.en.split(' ').length; return n >= 3 && n <= 9; }); if (so.length >= 2) q = qOrder(g, u, choose(so, function (s) { return 's:' + s.en; }), rng, 'order'); }
-    else if (kind === 'okSent') { var sk = S.filter(function (s) { return s.en.split(' ').length >= 3; }); if (sk.length) q = qOkSent(g, u, choose(sk, function (s) { return 's:' + s.en; }), nc, rng); }
+    else if (kind === 'okSent') { var sk = S.filter(function (s) { return s.en.split(' ').length >= 3 && !/[.?!] /.test(s.en); }); if (sk.length) q = qOkSent(g, u, choose(sk, function (s) { return 's:' + s.en; }), nc, rng); }
     else if (kind === 'listenS') q = qListenS(g, u, choose(S, function (s) { return 's:' + s.en; }), nc, rng);
     else if (kind === 'blank') q = qBlank(g, u, choose(S, function (s) { return 's:' + s.en; }), nc, rng);
     else if (kind === 'qa') q = qQa(g, u, choose(QQ, function (x) { return 'q:' + x.q + '|' + x.a; }), nc, rng, false);
