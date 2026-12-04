@@ -212,7 +212,7 @@ function enemy(c, x, y, e, g, zi, t, ang) {
     else { ell(c, R * .15, -R * .05, R * .46, R * .46, '#fff', '#2b2b3a', 2); ell(c, R * .3, -R * .05, R * .24, R * .24, '#d03a3a'); ell(c, R * .26, -R * .15, R * .07, R * .07, '#fff'); }
   }
   c.restore();
-  if (e.hp < e.hpMax) { var w = Math.max(24, R * 2); rr(c, x - w / 2, y - R - 14, w, 6, 3, 'rgba(0,0,0,.45)'); rr(c, x - w / 2 + 1, y - R - 13, Math.max(0, (w - 2) * e.hp / e.hpMax), 4, 2, e.hp / e.hpMax > .5 ? '#5fe07a' : '#ffb13a'); }
+  if (e.hp < e.hpMax || type === 'boss') { var w = Math.max(24, R * (type === 'boss' ? 2.6 : 2)); rr(c, x - w / 2, y - R - 14, w, 6, 3, 'rgba(0,0,0,.45)'); rr(c, x - w / 2 + 1, y - R - 13, Math.max(0, (w - 2) * e.hp / e.hpMax), 4, 2, e.hp / e.hpMax > .5 ? '#5fe07a' : '#ffb13a'); }
 }
 
 /* ---------- 성 ---------- */

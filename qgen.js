@@ -166,10 +166,12 @@ function qBlank(g, u, s, nc, rng) {
   return mkPick({ k: 'blank', key: 's:' + s.en, show: s.en, tier: 5, text: show, sub: s.ko, say: s.en }, { t: ans }, ds.map(function (t) { return { t: t }; }), rng, { sayAfter: 1 });
 }
 function firstWord(t) { return t.split(' ')[0].toLowerCase().replace(/[^a-z']/g, ''); }
+function firstTwo(t) { return t.split(' ').slice(0, 2).join(' ').toLowerCase().replace(/[^a-z' ]/g, ''); }
 function qQa(g, u, qa, nc, rng, rev) {
   var ownA = {}; QAs(g, u).filter(function (x) { return x.q === qa.q; }).forEach(function (x) { ownA[x.a] = 1; });
-  var fw = firstWord(qa.q), same = [], other = [];
-  units(g).forEach(function (U, ui) { U.qa.forEach(function (x) { if (firstWord(x.q) !== fw && !ownA[x.a]) (ui + 1 === u ? same : other).push(x); }); });
+  var fw = firstWord(qa.q), f2 = firstTwo(qa.q), same = [], other = [];
+  /* 같은 단원 안에서 '다른 질문'의 대답을 먼저 써서, 낱말만 훑어서는 못 고르게 해요(질문 첫 두 낱말이 같으면 어울릴 수 있어 뺌) */
+  units(g).forEach(function (U, ui) { U.qa.forEach(function (x) { if (ui + 1 === u) { if (firstTwo(x.q) !== f2 && !ownA[x.a]) same.push(x); } else if (firstWord(x.q) !== fw && !ownA[x.a]) other.push(x); }); });
   function take(list, f, len) { var out = uniqBy(byLen(list, len, rng, f), f), r = out.slice(0, nc - 1); return r; }
   function fill(f, len, extraOk) { var a1 = take(same.filter(extraOk), f, len); if (a1.length < nc - 1) { var have = {}; a1.forEach(function (x) { have[f(x)] = 1; }); a1 = a1.concat(take(other.filter(extraOk), f, len).filter(function (x) { return !have[f(x)]; })).slice(0, nc - 1); } return a1; }
   if (!rev) { var d = fill(function (x) { return x.a; }, qa.a.length, function () { return true; }); if (d.length < nc - 1) return null;

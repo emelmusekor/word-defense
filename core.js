@@ -66,7 +66,7 @@ var TORDER = ['near', 'far', 'slow', 'splash'];
 var LVMUL = [1, 1.55, 2.2, 2.9, 3.7, 4.6], LVRNG = [1, 1.08, 1.16, 1.22, 1.28, 1.34], LVSLOW = [0, .1, .2, .25, .3, .35], EXTRA_UP = [22, 30, 40];
 var ENEMIES = {
   grunt: { T: 22, hp: 32, r: 15, leak: 1 }, runner: { T: 13, hp: 17, r: 12, leak: 1 }, tank: { T: 34, hp: 105, r: 20, leak: 1 },
-  swarm: { T: 19, hp: 9, r: 10, leak: 1 }, gold: { T: 16, hp: 42, r: 14, leak: 0 }, boss: { T: 50, hp: 400, r: 30, leak: 3 }
+  swarm: { T: 19, hp: 9, r: 10, leak: 1 }, gold: { T: 16, hp: 42, r: 14, leak: 0 }, boss: { T: 50, hp: 640, r: 30, leak: 3 }
 };
 var SKILLS = { freeze: { cost: 10, cd: 22 }, blast: { cost: 16, cd: 30 }, heal: { cost: 18, cd: 40 } };
 /* 수호 친구가 주는 힘 (친구 번호 = 도감 번호) */
@@ -185,6 +185,7 @@ function correct(S) {
   if (first) { S.streak++; if (!S.got[q.key]) S.got[q.key] = 1; if (q.again) S.redo++; }
   else { S.streak = 0; if (!q.again) S.redoQ.push({ q: JSON.parse(JSON.stringify(q)), due: S.qn + 3 }); }
   S.ev.push({ t: 'good', gain: gain, streak: S.streak, hard: !!q.swapped });
+  if (!S.bonus) bossStrike(S, first);
   nextQ(S);
 }
 function answerPick(S, i) {
@@ -248,7 +249,13 @@ function mkEnemy(S, type, hpOverride) {
   var D = ENEMIES[type], m = S.mult, hp = D.hp * m; if (type === 'boss') hp = D.hp * (1 + .15 * (S.spec.boss || 1)) * (S.g === 6 ? .92 : 1) * (S.assist >= 3 ? .8 : 1); if (type === 'gold') hp = D.hp * Math.min(m, 2);
   return { id: S.uid++, type: type, hp: hp, hpMax: hp, d: 0, speed: S.P.L / D.T, slow: 0, r: D.r, leak: D.leak };
 }
-function hit(S, e, dm) { if (e.hp <= 0) return; e.hp -= dm; e.flash = .12; if (e.hp <= 0) die(S, e); }
+function hit(S, e, dm) { if (e.hp <= 0) return; e.hp -= dm; e.flash = .12; if (e.hp <= 0) die(S, e); else if (e.type === 'boss' && !e.rage && e.hp <= e.hpMax * .5) { e.rage = 1; e.speed *= 1.2; S.ev.push({ t: 'rage' }); } }
+/* 보스가 나와 있을 때 정답은 번개가 되어 보스를 쳐요 (영어가 보스전의 힘) */
+function bossStrike(S, first) {
+  var b = null; for (var i = 0; i < S.enemies.length; i++) if (S.enemies[i].type === 'boss') { b = S.enemies[i]; break; } if (!b) return;
+  var dm = b.hpMax * (first ? (S.streak >= 3 ? .06 : .05) : .02), p = posAt(S.P, b.d);
+  S.fx.push({ k: 'strike', t: 0, life: .5, x2: p.x, y2: p.y }); S.ev.push({ t: 'strike', dm: Math.round(dm), x: p.x, y: p.y }); hit(S, b, dm);
+}
 function die(S, e) {
   var i = S.enemies.indexOf(e); if (i >= 0) S.enemies.splice(i, 1); S.kills++;
   if (e.type === 'gold') { S.goldKilled++; var g2 = S.fid === 'gold' ? 2 : 1; if (!S.bonus) addE(S, 10 * g2); else addE(S, 2); S.coins += 4 * g2; }

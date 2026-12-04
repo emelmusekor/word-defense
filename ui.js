@@ -99,7 +99,9 @@ function handleEvents(S) {
       case 'kill': SFX.kill(); WD.pops.push({ k: 'star', x: e.x, y: e.y, t: 0, life: .5, gold: e.type === 'gold' }); if (e.type === 'gold') { SFX.gold(); toast('황금 손님을 잡았어요! 보너스!'); } break;
       case 'leak': SFX.leak(); shake(); toast(e.n > 1 ? '큰일! 하트가 ' + e.n + '개 줄었어요' : '하나가 지나갔어요!'); break;
       case 'miss': SFX.leak(); break;
-      case 'boss': SFX.boss(); banner('보스가 왔어요!', S.spec.name, 2200); break;
+      case 'boss': SFX.boss(); banner('보스가 왔어요!', S.spec.name, 2200); setTimeout(function () { if (G.S === S && !S.over) toast('맞힐 때마다 보스에게 번개!'); }, 1800); break;
+      case 'strike': SFX.zap(); WD.pops.push({ k: 'num', x: e.x, y: e.y - 10, t: 0, life: .9, txt: '-' + e.dm, col: S.g === 4 ? '#ffe27a' : '#b8f0ff' }); break;
+      case 'rage': SFX.boss(); shake(); toast(S.g === 4 ? '보스가 화났어요! 빨라져요!' : '보스가 과열됐어요! 빨라져요!'); break;
       case 'skill': SFX.skill(); break;
       case 'call': SFX.tap(); toast('먼저 불렀어요! ⚡ +3'); break;
       case 'crateOn': toast(W.crate + '가 나타났어요! 눌러 보세요'); break;
