@@ -165,6 +165,8 @@ function nextQ(S) {
   S.q = q; S.qn++; S.recent.push(q.key); if (S.recent.length > 7) S.recent.shift();
   S.ev.push({ t: 'q' });
 }
+var ECAP = 40;
+function addE(S, n) { S.energy += n; S.earned += n; if (S.energy > ECAP) { var o = S.energy - ECAP; S.energy = ECAP; var c = Math.ceil(o / 2); S.coins += c; S.overC = (S.overC || 0) + c; S.ev.push({ t: 'over', c: c }); } }
 function gainFor(S, q, first) {
   var g = q.tier; if (!first) g = 1;
   if (S.streak >= 3 && first) g += 1;
@@ -179,7 +181,7 @@ function penalty(S) {
 }
 function correct(S) {
   var q = S.q, first = q.wrong === 0, gain = gainFor(S, q, first);
-  S.energy += gain; S.earned += gain; S.answered++;
+  addE(S, gain); S.answered++;
   if (first) { S.streak++; if (!S.got[q.key]) S.got[q.key] = 1; if (q.again) S.redo++; }
   else { S.streak = 0; if (!q.again) S.redoQ.push({ q: JSON.parse(JSON.stringify(q)), due: S.qn + 3 }); }
   S.ev.push({ t: 'good', gain: gain, streak: S.streak, hard: !!q.swapped });
@@ -212,13 +214,13 @@ function hardSwap(S) {
 function canBuild(S, pad, type) { return !S.over && !S.towers[pad] && S.unlocked.indexOf(type) >= 0 && S.energy >= buildCost(S, type); }
 function build(S, pad, type) {
   if (!canBuild(S, pad, type)) return false; var c = buildCost(S, type); S.energy -= c; S.spent += c;
-  S.towers[pad] = { id: S.uid++, pad: pad, type: type, lv: 1, cd: .3, inv: c, x: S.P.pads[pad][0], y: S.P.pads[pad][1] }; S.ev.push({ t: 'build', pad: pad }); return true;
+  S.towers[pad] = { id: S.uid++, pad: pad, type: type, perm: S.perm[type] || 0, lv: 1, cd: .3, inv: c, x: S.P.pads[pad][0], y: S.P.pads[pad][1] }; S.ev.push({ t: 'build', pad: pad }); return true;
 }
 function upgrade(S, pad) {
   var T = S.towers[pad]; if (S.over || !T || T.lv >= maxLv(S)) return false; var c = upCost(S, T.type, T.lv); if (S.energy < c) return false;
   S.energy -= c; S.spent += c; T.lv++; T.inv += c; S.ev.push({ t: 'up', pad: pad }); return true;
 }
-function sell(S, pad) { var T = S.towers[pad]; if (S.over || !T) return false; S.energy += Math.floor(T.inv * .6); S.towers[pad] = null; S.ev.push({ t: 'sell', pad: pad }); return true; }
+function sell(S, pad) { var T = S.towers[pad]; if (S.over || !T) return false; addE(S, Math.floor(T.inv * .6)); S.earned -= Math.floor(T.inv * .6); S.towers[pad] = null; S.ev.push({ t: 'sell', pad: pad }); return true; }
 function useSkill(S, id) {
   var k = SKILLS[id]; if (S.over || !k || S.cd[id] > 0 || S.energy < k.cost) return false;
   if (id === 'heal' && S.hearts >= S.maxH) return false;
@@ -231,11 +233,11 @@ function callWave(S) { /* 먼저 부르기: 다음 적이 올 때까지 기다�
   if (S.over || S.endless || S.si >= S.spawns.length || S.enemies.length > 1) return false;
   var nxt = S.spawns[S.si].t; if (nxt - S.t < 3) return false;
   var skip = nxt - S.t - .5; S.t += skip; S.spawns.slice(S.si).forEach(function (s) { s.t -= skip; }); S.spawnEnd -= skip; S.events.forEach(function (e) { e.t -= skip; });
-  S.energy += 3; S.earned += 3; S.ev.push({ t: 'call' }); return true;
+  addE(S, 3); S.ev.push({ t: 'call' }); return true;
 }
 function tapCrate(S) {
   var c = S.crate; if (!c || S.over) return false; S.crate = null; var r = S.rng();
-  if (r < .45) { S.energy += 8; S.earned += 8; S.ev.push({ t: 'crate', what: 'energy' }); }
+  if (r < .45) { addE(S, 8); S.ev.push({ t: 'crate', what: 'energy' }); }
   else if (r < .75) { S.freeze = Math.max(S.freeze, 3); S.ev.push({ t: 'crate', what: 'freeze' }); }
   else { if (S.hearts < S.maxH) S.hearts++; else { S.energy += 6; } S.ev.push({ t: 'crate', what: 'heart' }); }
   return true;
@@ -249,7 +251,7 @@ function mkEnemy(S, type, hpOverride) {
 function hit(S, e, dm) { if (e.hp <= 0) return; e.hp -= dm; e.flash = .12; if (e.hp <= 0) die(S, e); }
 function die(S, e) {
   var i = S.enemies.indexOf(e); if (i >= 0) S.enemies.splice(i, 1); S.kills++;
-  if (e.type === 'gold') { S.goldKilled++; var g2 = S.fid === 'gold' ? 2 : 1; if (!S.bonus) { S.energy += 10 * g2; S.earned += 10 * g2; } else { S.energy += 2; S.earned += 2; } S.coins += 4 * g2; }
+  if (e.type === 'gold') { S.goldKilled++; var g2 = S.fid === 'gold' ? 2 : 1; if (!S.bonus) addE(S, 10 * g2); else addE(S, 2); S.coins += 4 * g2; }
   if (e.type === 'boss') S.coins += 15;
   S.ev.push({ t: 'kill', type: e.type, x: posAt(S.P, e.d).x, y: posAt(S.P, e.d).y });
 }
@@ -366,5 +368,5 @@ function simulate(o, mode) {
   return S;
 }
 
-root.CORE = { TUNE: TUNE, AW: AW, AH: AH, mapFor: mapFor, posAt: posAt, TOWERS: TOWERS, TORDER: TORDER, ENEMIES: ENEMIES, SKILLS: SKILLS, FRIENDS: FRIENDS, newRun: newRun, step: step, answerPick: answerPick, tapTile: tapTile, clearTiles: clearTiles, undoTile: undoTile, hardSwap: hardSwap, build: build, upgrade: upgrade, sell: sell, useSkill: useSkill, callWave: callWave, tapCrate: tapCrate, tstat: tstat, buildCost: buildCost, upCost: upCost, maxLv: maxLv, skillCd: skillCd, curAi: curAi, botNew: botNew, botTick: botTick, simulate: simulate, hpMul: hpMul, BOTS: BOTS, LVMUL: LVMUL };
+root.CORE = { ECAP: ECAP, TUNE: TUNE, AW: AW, AH: AH, mapFor: mapFor, posAt: posAt, TOWERS: TOWERS, TORDER: TORDER, ENEMIES: ENEMIES, SKILLS: SKILLS, FRIENDS: FRIENDS, newRun: newRun, step: step, answerPick: answerPick, tapTile: tapTile, clearTiles: clearTiles, undoTile: undoTile, hardSwap: hardSwap, build: build, upgrade: upgrade, sell: sell, useSkill: useSkill, callWave: callWave, tapCrate: tapCrate, tstat: tstat, buildCost: buildCost, upCost: upCost, maxLv: maxLv, skillCd: skillCd, curAi: curAi, botNew: botNew, botTick: botTick, simulate: simulate, hpMul: hpMul, BOTS: BOTS, LVMUL: LVMUL };
 })(typeof window !== 'undefined' ? window : globalThis);

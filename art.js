@@ -157,7 +157,8 @@ var TNAME = {
   6: { near: '레이저 포탑', far: '레일건', slow: '중력 코일', splash: '플라즈마 포' }
 };
 var TDESC = { near: '가까이에서 세게', far: '멀리까지 쏴요', slow: '적을 느리게', splash: '한꺼번에 터뜨려요' };
-function tower(c, x, y, type, lv, g, ang, t, fireT) {
+function tower(c, x, y, type, lv, g, ang, t, fireT, perm) {
+  perm = perm || 0; if (perm > 0) { c.save(); var k = 1 + .045 * perm; c.translate(x, y); c.scale(k, k); c.translate(-x, -y); var pc = ['', '#6ec6ff', '#7dffb0', '#ffd23f', '#ff8ad8'][perm]; c.strokeStyle = pc; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y + 8, 27, 12, 0, 0, TAU); c.stroke(); c.globalAlpha = .35; c.fillStyle = pc; c.fill(); c.globalAlpha = 1; }
   var s = 22, rec = fireT > 0 ? Math.sin(fireT * 12) * 2 : 0;
   if (g === 4) {
     rr(c, x - 17, y - 2, 34, 18, 6, '#a9753e', '#6e4a22', 2); ell(c, x, y - 2, 17, 6, '#c99458', '#6e4a22', 2);
@@ -177,6 +178,7 @@ function tower(c, x, y, type, lv, g, ang, t, fireT) {
   }
   for (var l = 0; l < lv; l++) star(c, x - (lv - 1) * 6 + l * 12, y + 17, 5.5);
   if (lv >= 3) { c.strokeStyle = 'rgba(255,220,90,.7)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y - 6, 26, 0, TAU); c.stroke(); }
+  if (perm > 0) c.restore();
 }
 
 /* ---------- 적 ---------- */

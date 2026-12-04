@@ -74,6 +74,8 @@ function play(g, u, ri, opts) {
   try { window.CL && CL.begin(); } catch (e) {}
   show('game'); WD.layout(); var sp = G.S.spec; $$('#skills .sk').forEach(function (b) { var id = b.dataset.s; b.querySelector('.si').innerHTML = ICON[id]; b.querySelector('b').textContent = WORLD[g].skills[id]; });
   banner(G.endless ? '끝없는 방어' : (ri + 1) + '. ' + sp.name, G.endless ? '파도가 끝없이 와요!' : sp.hint, 2600);
+  var pm = []; ['near', 'far', 'slow', 'splash'].forEach(function (ty) { var p = G.S.perm[ty] || 0; if (p > 0) pm.push(A.TNAME[g][ty] + ' +' + p); });
+  if (pm.length) setTimeout(function () { if (G.S && !G.S.over) toast('작업실 강화: ' + pm.join(', ')); }, 900);
   if (!store.get('tut', 0) && G.auto === null) { store.set('tut', 1); setTimeout(function () { toast('문제를 맞히면 ⚡가 생겨요. 빈 자리를 눌러 세워요!'); }, 2700); }
 }
 WD.play = play;
@@ -101,6 +103,7 @@ function handleEvents(S) {
       case 'skill': SFX.skill(); break;
       case 'call': SFX.tap(); toast('먼저 불렀어요! ⚡ +3'); break;
       case 'crateOn': toast(W.crate + '가 나타났어요! 눌러 보세요'); break;
+      case 'over': if (!G.overT || Date.now() - G.overT > 4000) { G.overT = Date.now(); toast('⚡ 가득 찼어요! 넘친 힘은 코인으로 +' + e.c); } break;
       case 'crate': SFX.gold(); toast(e.what === 'energy' ? '⚡ +8!' : e.what === 'freeze' ? '적이 잠깐 멈췄어요!' : '하트 보너스!'); break;
       case 'storm': toast(S.g === 4 ? '눈바람이 불어요! 적이 멈춰요' : '우주 폭풍! 적이 멈춰요'); break;
       case 'raid': SFX.boss(); banner(S.g === 4 ? '도깨비 떼가 몰려와요!' : '드론 떼가 몰려와요!', '', 1800); break;
@@ -136,11 +139,11 @@ function renderQ() {
   var ch = $('#qch'), sl = $('#qslots'); ch.innerHTML = ''; sl.innerHTML = '';
   if (q.type === 'pick') {
     var list = fb ? q.fb.choices : q.choices, long = list.some(function (c) { return c.t.length > 17 && !c.big; });
-    ch.className = long ? 'c1' : list.length === 4 ? 'c2' : list.length === 2 ? 'c2' : 'c3'; if (list.some(function (c) { return c.big; })) ch.className += ' bigc';
+    ch.className = long ? 'c1' : list.length === 4 ? 'c2' : list.length === 2 ? 'c2' : 'c3'; if (list.some(function (c) { return c.big; })) ch.className += ' bigc'; if (long && list.length === 4) ch.className += ' four';
     list.forEach(function (c, i) { var isR = q.reveal && i === CORE.curAi(q), b = el('button', 'ch' + (c.big ? ' emoC' : '') + (q.dis[i] ? ' wrong' : '') + (isR ? ' right' : '')); b.innerHTML = '<kbd>' + (i + 1) + '</kbd><span></span>'; b.children[1].textContent = c.t; b.disabled = !!q.dis[i] || !!q.reveal; b.onclick = function () { pickChoice(i); }; ch.appendChild(b); });
   } else {
     sl.className = q.letters ? 'slots letters' : 'slots words';
-    q.ans.forEach(function (t, i) { var s = el('span', 'sl' + (i < q.pos ? ' on' : i === q.pos ? ' cur' : '')); s.textContent = i < q.pos ? t : ''; sl.appendChild(s); });
+    q.ans.forEach(function (t, i) { var s = el('span', 'sl' + (i < q.pos ? ' on' : i === q.pos ? ' cur' : '')); s.textContent = i < q.pos ? (q.disp && q.disp.length === q.ans.length ? q.disp[i] : t) : ''; sl.appendChild(s); });
     ch.className = 'tiles ' + (q.letters ? 'tl' : 'tw');
     var hi = -1; if (q.hint) for (var hj = 0; hj < q.tiles.length; hj++) if (!q.used[hj] && q.tiles[hj] === q.ans[q.pos]) { hi = hj; break; }
     q.tiles.forEach(function (t, i) { var b = el('button', 'tile' + (q.used[i] ? ' used' : '') + (i === hi ? ' hint' : '')); b.textContent = t; b.onclick = function () { pickTile(i); }; ch.appendChild(b); });

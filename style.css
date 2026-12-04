@@ -142,6 +142,7 @@ body.g6 .sayb{color:#0b1a3a}
 #qch.c1 .ch{min-height:clamp(42px,6vh,56px);font-size:clamp(16px,2.6vh,20px);line-height:1.1;padding-top:2px;padding-bottom:2px}
 #qch.c1{gap:6px}
 #qch.c3{grid-template-columns:repeat(3,1fr)}#qch.c2{grid-template-columns:repeat(2,1fr)}#qch.c1{grid-template-columns:1fr}
+#game.tall #qch.c1.four{grid-template-columns:1fr 1fr}#game.tall #qch.c1.four .ch{min-height:clamp(44px,7vh,60px);font-size:clamp(14px,2.3vh,18px)}
 #game.wide #qch.c3{grid-template-columns:1fr}
 .ch{position:relative;min-height:clamp(52px,8.5vh,78px);background:var(--tile);border:3px solid var(--line);border-radius:16px;font-size:clamp(18px,3.1vh,26px);font-weight:900;color:var(--ink);padding:4px 10px 4px 24px;box-shadow:0 4px 0 rgba(0,0,0,.14);line-height:1.15;word-break:keep-all;overflow-wrap:anywhere}
 .ch kbd{position:absolute;left:6px;top:4px;font:inherit;font-size:12px;opacity:.5}

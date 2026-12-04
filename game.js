@@ -94,7 +94,7 @@ function drawArena(c, S, t, o) {
   var sel = o.selPad;
   S.towers.forEach(function (T) { if (!T) return; var st = CORE.tstat(S, T.type, T.lv); if (sel === T.pad) { c.save(); c.globalAlpha = .22; A.ell(c, T.x, T.y, st.range, st.range, '#fff'); c.globalAlpha = .8; A.ell(c, T.x, T.y, st.range, st.range, null, '#fff', 2); c.restore(); } });
   /* 적과 포탑을 위에서부터 */
-  var items = []; S.towers.forEach(function (T) { if (T) items.push({ y: T.y, f: function () { A.tower(c, T.x, T.y, T.type, T.lv, g, T.ang || Math.PI, t, T.fireT); } }); });
+  var items = []; S.towers.forEach(function (T) { if (T) items.push({ y: T.y, f: function () { A.tower(c, T.x, T.y, T.type, T.lv, g, T.ang || Math.PI, t, T.fireT, T.perm); } }); });
   S.enemies.forEach(function (e) { var p = CORE.posAt(P, e.d); items.push({ y: p.y, f: function () { A.enemy(c, p.x, p.y, e, g, zi, t, p.a); } }); });
   items.sort(function (a, b) { return a.y - b.y; }); items.forEach(function (it) { it.f(); });
   var ep = P.pts[P.pts.length - 1]; A.base(c, ep[0] + 62, ep[1] - 10, g, wallet.skin['g' + g], S.hearts, S.maxH, t, S.friendIdx);

@@ -128,7 +128,7 @@ function sentTiles(s) { var toks = s.en.split(' '); return toks.map(function (t,
 function qOrder(g, u, s, rng, kind) {
   var tk = sentTiles(s), sh = shuffle(tk, rng), n = 0;
   while (sh.join(' ') === tk.join(' ') && n++ < 8) sh = shuffle(tk, rng);
-  return { type: 'build', k: kind || 'order', key: 's:' + s.en, tier: Math.min(10, 4 + tk.length), text: s.ko, say: s.en, tiles: sh, ans: tk, show: s.en, words: 1 };
+  return { type: 'build', k: kind || 'order', key: 's:' + s.en, tier: Math.min(10, 4 + tk.length), text: s.ko, say: s.en, tiles: sh, ans: tk, show: s.en, disp: s.en.split(' '), words: 1 };
 }
 function shuffledSentences(s, rng, n) {
   var toks = s.en.split(' '), end = endPunct(s.en), base = toks.map(function (t, i) { return lowerTok(t, i === 0); }), seen = {}, out = [];
