@@ -70,7 +70,7 @@ var lastQn = -1, dirtyQ = true, menuPad = -1, bannerT = null, lastHud = '';
 function play(g, u, ri, opts) {
   opts = opts || {}; sel.g = g; sel.u = u; saveSel(); G.grade = g; G.unit = u; G.ri = ri; G.endless = !!opts.endless; G.reported = false;
   $('#result').classList.remove('show'); $('#pauseBox').classList.remove('show'); closeMenu();
-  G.S = WD.newState(g, u, ri, { endless: opts.endless, seed: opts.seed }); G.paused = false; G.bot = G.auto !== null && G.auto !== undefined ? CORE.botNew(G.auto || 'good', G.S) : null; WD.pops.length = 0; lastQn = -1; dirtyQ = true;
+  G.S = WD.newState(g, u, ri, { endless: opts.endless, seed: opts.seed }); driver.sp = 0; drv.qn = -1; G.paused = false; G.bot = G.auto !== null && G.auto !== undefined ? CORE.botNew(G.auto || 'good', G.S) : null; WD.pops.length = 0; lastQn = -1; dirtyQ = true;
   try { window.CL && CL.begin(); } catch (e) {}
   show('game'); WD.layout(); var sp = G.S.spec; $$('#skills .sk').forEach(function (b) { var id = b.dataset.s; b.querySelector('.si').innerHTML = ICON[id]; b.querySelector('b').textContent = WORLD[g].skills[id]; });
   banner(G.endless ? '끝없는 방어' : (ri + 1) + '. ' + sp.name, G.endless ? '파도가 끝없이 와요!' : sp.hint, 2600);
