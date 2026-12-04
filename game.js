@@ -118,5 +118,12 @@ function drawArena(c, S, t, o) {
   if (S.surge > 0) { c.save(); var gr = c.createRadialGradient(480, 270, 200, 480, 270, 560); gr.addColorStop(0, 'rgba(255,60,60,0)'); gr.addColorStop(1, 'rgba(255,60,60,' + Math.min(.45, S.surge * .2) + ')'); c.fillStyle = gr; c.fillRect(0, 0, 960, 540); c.restore(); }
 }
 WD.drawArena = drawArena;
-WD.render = function (S, t, o) { if (dims.w < 10) layout(); c2.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); drawArena(c2, S, t, o); };
+var bgKey = '';
+function sideBg(S) {
+  var box = $('#arenaBox'), cb = $('#arenaBg'); if (!box || !cb) return; var bw = box.clientWidth, bh = box.clientHeight; if (bw < 10 || bh < 10) return;
+  var zi = Math.min(3, Math.floor((S.endless ? 3 : S.ri) / 4)), key = S.g + '|' + zi + '|' + bw + 'x' + bh; if (key === bgKey) return; bgKey = key;
+  var w = Math.max(8, Math.round(bw / 4)), h = Math.max(8, Math.round(bh / 4)); cb.width = w; cb.height = h;
+  var k = Math.max(w / 960, h / 540), c = cb.getContext('2d'); c.setTransform(k, 0, 0, k, (w - 960 * k) / 2, (h - 540 * k) / 2); c.drawImage(A.bgFor(S.g, zi, S.P), 0, 0, 960, 540);
+}
+WD.render = function (S, t, o) { if (dims.w < 10) layout(); try { sideBg(S); } catch (e) {} c2.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); drawArena(c2, S, t, o); };
 })();

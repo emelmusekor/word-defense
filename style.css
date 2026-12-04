@@ -209,3 +209,13 @@ body.g6 #arenaBox{background:rgba(0,0,10,.3)}
 .eChip.bump{animation:bump .3s}@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
 #arena.flr::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(255,240,150,.55),rgba(255,240,150,0) 70%);animation:flr .5s forwards;pointer-events:none}@keyframes flr{to{opacity:0}}
 #game.tall #qemo{font-size:clamp(40px,7vh,64px)}
+
+#arenaBox{position:relative;overflow:hidden}
+#arenaBg{position:absolute;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);filter:blur(7px) brightness(.82) saturate(.9);pointer-events:none}
+#arena{z-index:1}
+#arena::after{content:"";position:absolute;inset:0;box-shadow:0 0 0 3px rgba(0,0,0,.18),0 0 26px rgba(0,0,0,.35);pointer-events:none}
+/* 낮은 칸의 보기를 조금 크게 */
+#game.tall #qch.c1:not(.tiles):not(.four){grid-auto-rows:minmax(0,1fr);align-content:start;max-height:240px}
+#game.tall #qch.c1:not(.tiles):not(.four) .ch{min-height:clamp(44px,8vh,74px);font-size:clamp(17px,3vh,24px)}
+#game.tall #qch.c3,#game.tall #qch.c2{grid-auto-rows:minmax(0,1fr);align-content:start;max-height:128px}
+#game.tall #qch.c3 .ch,#game.tall #qch.c2 .ch{font-size:clamp(20px,3.6vh,30px)}
