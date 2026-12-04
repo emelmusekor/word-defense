@@ -71,7 +71,7 @@ body.g6 .zh{color:#0b1a3a}
 .zr.ex{grid-template-columns:1fr;margin-top:12px}.rc.ex{min-height:60px;flex-direction:column}.rc.ex small{font-size:12px;opacity:.75}
 /* 판 화면 */
 #game{background:linear-gradient(180deg,var(--bg1),var(--bg2));flex-direction:column}
-#game.tall #arenaBox{flex:0 0 auto;height:min(56.25vw,calc(100vh - 300px));display:flex;align-items:flex-start;justify-content:center}
+#game.tall #arenaBox{flex:0 0 auto;height:min(56.25vw,calc(100vh - 322px));display:flex;align-items:flex-start;justify-content:center}
 #game.tall #panel{flex:1;min-height:0}
 #game.wide{flex-direction:row}
 #game.wide #arenaBox{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
@@ -91,8 +91,8 @@ body.g6 .zh{color:#0b1a3a}
 #prog i{display:block;height:100%;background:linear-gradient(90deg,#7ee07a,#ffd23f);width:0;transition:width .3s}
 #prog b{position:absolute;left:0;right:0;top:-3px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 2px #000}
 #hud .ib{width:44px;height:44px;background:rgba(0,0,0,.35);color:#fff}
-#skills{position:absolute;right:6px;bottom:6px;display:flex;gap:6px}
-.sk{position:relative;overflow:hidden;width:clamp(56px,7vw,72px);height:clamp(54px,6.5vw,66px);border-radius:14px;background:rgba(20,28,50,.78);border:3px solid #ffd23f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;line-height:1.1}
+#skills{position:absolute;right:5px;bottom:4px;display:flex;gap:5px}
+.sk{position:relative;overflow:hidden;width:clamp(50px,6vw,62px);height:clamp(50px,5.4vw,54px);border-radius:14px;background:rgba(20,28,50,.78);border:3px solid #ffd23f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1.1}
 .sk b{font-size:11px;font-weight:800;white-space:nowrap}.sk small{font-size:12px;font-weight:900;color:#ffe27a}.sk small:before{content:"⚡"}
 .sk.poor{border-color:#8a93ad;opacity:.75}
 .sk .cdb{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);height:0}
@@ -204,3 +204,8 @@ body.g6 #echo{color:#7dffb0}
 @media (max-width:560px){.zr{gap:6px}.rc b{font-size:12px}.rc{min-height:84px}#unitGrid{grid-template-columns:1fr 1fr}.uc{padding-left:40px}.pill{padding:8px 12px;font-size:15px}.rbar{flex-wrap:wrap}}
 #arenaBox{background:rgba(40,80,20,.16)}
 body.g6 #arenaBox{background:rgba(0,0,10,.3)}
+
+#qp.okf{animation:okf .45s}@keyframes okf{0%{box-shadow:inset 0 0 0 4px rgba(120,255,150,.9),inset 0 0 40px rgba(120,255,150,.5)}100%{box-shadow:inset 0 0 0 0 rgba(120,255,150,0)}}
+.eChip.bump{animation:bump .3s}@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+#arena.flr::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(255,240,150,.55),rgba(255,240,150,0) 70%);animation:flr .5s forwards;pointer-events:none}@keyframes flr{to{opacity:0}}
+#game.tall #qemo{font-size:clamp(40px,7vh,64px)}

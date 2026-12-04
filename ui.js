@@ -89,14 +89,14 @@ function handleEvents(S) {
   S.ev.forEach(function (e) {
     switch (e.t) {
       case 'q': dirtyQ = true; break;
-      case 'good': SFX.good(); gainPop(e.gain, e.streak); dirtyQ = true; if (e.streak >= 3 && e.streak % 3 === 0) toast('연속 ' + e.streak + '번! 콤보 +1'); break;
+      case 'good': SFX.good(e.streak); gainPop(e.gain, e.streak); okFlash(e.streak); dirtyQ = true; if (e.streak >= 3 && e.streak % 3 === 0) toast('연속 ' + e.streak + '번! 콤보 +1'); break;
       case 'bad': SFX.bad(); shake(); dirtyQ = true; toast('틀렸어요! 적이 힘을 냈어요'); break;
       case 'tile': SFX.tile(); dirtyQ = true; break;
       case 'tilebad': SFX.bad(); shake(); dirtyQ = true; toast('순서가 달라요! 적이 힘을 냈어요'); break;
       case 'build': SFX.build(); WD.pops.push({ k: 'ring', x: S.P.pads[e.pad][0], y: S.P.pads[e.pad][1], t: 0, life: .5, col: '#fff' }); break;
       case 'up': SFX.up(); WD.pops.push({ k: 'star', x: S.P.pads[e.pad][0], y: S.P.pads[e.pad][1] - 10, t: 0, life: .7, gold: 1 }); break;
       case 'sell': SFX.tap(); break;
-      case 'kill': SFX.kill(); WD.pops.push({ k: 'star', x: e.x, y: e.y, t: 0, life: .5, gold: e.type === 'gold' }); if (e.type === 'gold') { SFX.gold(); toast('황금 손님을 잡았어요! 보너스!'); } break;
+      case 'kill': SFX.kill(); WD.pops.push({ k: 'star', x: e.x, y: e.y, t: 0, life: .5, gold: e.type === 'gold' }); WD.pops.push({ k: 'burst', x: e.x, y: e.y - 4, t: 0, life: e.type === 'boss' ? .9 : .45, sd: Math.random() * 6, big: e.type === 'boss' || e.type === 'tank', col: e.type === 'gold' ? '#ffd23f' : S.g === 4 ? '#c98a3a' : '#7fd8ff' }); if (e.type === 'boss') { shake(); WD.pops.push({ k: 'ring', x: e.x, y: e.y, t: 0, life: .8, col: '#ffe27a' }); } if (e.type === 'gold') { SFX.gold(); toast('황금 손님을 잡았어요! 보너스!'); } break;
       case 'leak': SFX.leak(); shake(); toast(e.n > 1 ? '큰일! 하트가 ' + e.n + '개 줄었어요' : '하나가 지나갔어요!'); break;
       case 'miss': SFX.leak(); break;
       case 'boss': SFX.boss(); banner('보스가 왔어요!', S.spec.name, 2200); setTimeout(function () { if (G.S === S && !S.over) toast('맞힐 때마다 보스에게 번개!'); }, 1800); break;
@@ -117,6 +117,7 @@ function handleEvents(S) {
   S.ev.length = 0;
 }
 function gainPop(n, streak) { var e = $('#eChip'), s = el('span', 'gp', '+' + n); e.appendChild(s); setTimeout(function () { s.remove(); }, 900); }
+function okFlash(st) { var p = $('#qp'); if (!p) return; p.classList.remove('okf'); void p.offsetWidth; p.classList.add('okf'); var cs = $('#eChip'); cs.classList.remove('bump'); void cs.offsetWidth; cs.classList.add('bump'); if (st === 5 || st === 10 || st === 15) { var a = $('#arena'); a.classList.remove('flr'); void a.offsetWidth; a.classList.add('flr'); WD.pops.push({ k: 'ring', x: 480, y: 270, t: 0, life: .7, col: '#ffe27a' }); } }
 function shake() { var a = $('#arena'); a.classList.remove('shk'); void a.offsetWidth; a.classList.add('shk'); }
 
 /* ---------- 문제 칸 ---------- */

@@ -249,7 +249,7 @@ function mkEnemy(S, type, hpOverride) {
   var D = ENEMIES[type], m = S.mult, hp = D.hp * m; if (type === 'boss') hp = D.hp * (1 + .15 * (S.spec.boss || 1)) * (S.g === 6 ? .92 : 1) * (S.assist >= 3 ? .8 : 1); if (type === 'gold') hp = D.hp * Math.min(m, 2);
   return { id: S.uid++, type: type, hp: hp, hpMax: hp, d: 0, speed: S.P.L / D.T, slow: 0, r: D.r, leak: D.leak };
 }
-function hit(S, e, dm) { if (e.hp <= 0) return; e.hp -= dm; e.flash = .12; if (e.hp <= 0) die(S, e); else if (e.type === 'boss' && !e.rage && e.hp <= e.hpMax * .5) { e.rage = 1; e.speed *= 1.2; S.ev.push({ t: 'rage' }); } }
+function hit(S, e, dm) { if (e.hp <= 0) return; e.hp -= dm; e.flash = .12; if (e.type !== 'swarm' && e.type !== 'runner' && (!e.nt || S.t - e.nt > .3)) { e.nt = S.t; var hp0 = posAt(S.P, e.d); S.fx.push({ k: 'dnum', t: 0, life: .55, x2: hp0.x + (e.id % 3 - 1) * 8, y2: hp0.y - e.r - 6, n: Math.max(1, Math.round(dm)) }); } if (e.hp <= 0) die(S, e); else if (e.type === 'boss' && !e.rage && e.hp <= e.hpMax * .5) { e.rage = 1; e.speed *= 1.2; S.ev.push({ t: 'rage' }); } }
 /* 보스가 나와 있을 때 정답은 번개가 되어 보스를 쳐요 (영어가 보스전의 힘) */
 function bossStrike(S, first) {
   var b = null; for (var i = 0; i < S.enemies.length; i++) if (S.enemies[i].type === 'boss') { b = S.enemies[i]; break; } if (!b) return;
