@@ -196,3 +196,5 @@ body.g6 #echo{color:#7dffb0}
 .sc canvas{width:100%;max-width:180px;border-radius:10px}
 @media (max-height:620px){#hero{height:100px}.tbar{padding:6px 12px}.rc{min-height:70px}}
 @media (max-width:560px){.zr{gap:6px}.rc b{font-size:12px}.rc{min-height:84px}#unitGrid{grid-template-columns:1fr 1fr}.uc{padding-left:40px}.pill{padding:8px 12px;font-size:15px}.rbar{flex-wrap:wrap}}
+#arenaBox{background:rgba(40,80,20,.16)}
+body.g6 #arenaBox{background:rgba(0,0,10,.3)}
