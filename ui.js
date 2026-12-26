@@ -72,13 +72,14 @@ function play(g, u, ri, opts) {
   $('#result').classList.remove('show'); $('#pauseBox').classList.remove('show'); closeMenu();
   G.S = WD.newState(g, u, ri, { endless: opts.endless, seed: opts.seed }); driver.sp = 0; drv.qn = -1; G.paused = false; G.bot = G.auto !== null && G.auto !== undefined ? CORE.botNew(G.auto || 'good', G.S) : null; WD.pops.length = 0; lastQn = -1; dirtyQ = true;
   try { window.CL && CL.begin(); } catch (e) {}
-  show('game'); WD.layout(); var sp = G.S.spec; $$('#skills .sk').forEach(function (b) { var id = b.dataset.s; b.querySelector('.si').innerHTML = ICON[id]; b.querySelector('b').textContent = WORLD[g].skills[id]; });
+  show('game'); WD.layout(); var sp = G.S.spec; skillFace(g);
   banner(G.endless ? '끝없는 방어' : (ri + 1) + '. ' + sp.name, G.endless ? '파도가 끝없이 와요!' : sp.hint, 2600);
   var pm = []; ['near', 'far', 'slow', 'splash'].forEach(function (ty) { var p = G.S.perm[ty] || 0; if (p > 0) pm.push(A.TNAME[g][ty] + ' +' + p); });
   if (pm.length) setTimeout(function () { if (G.S && !G.S.over) toast('작업실 강화: ' + pm.join(', ')); }, 900);
   if (!store.get('tut', 0) && G.auto === null) { store.set('tut', 1); setTimeout(function () { toast('문제를 맞히면 ⚡가 생겨요. 빈 자리를 눌러 세워요!'); }, 2700); }
 }
 WD.play = play;
+function skillFace(g) { $$('#skills .sk').forEach(function (b) { var id = b.dataset.s; b.querySelector('.si').innerHTML = ICON[id]; b.querySelector('b').textContent = WORLD[g].skills[id]; }); }
 function banner(a, b, ms) { var e = $('#banner'); e.innerHTML = '<div class="b1"></div><div class="b2"></div>'; e.children[0].textContent = a; e.children[1].textContent = b || ''; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(function () { e.classList.remove('show'); }, ms || 2200); }
 function toast(t) { var b = $('#toast'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 WD.toast = toast;
@@ -87,6 +88,7 @@ WD.toast = toast;
 function handleEvents(S) {
   var W = WORLD[S.g];
   S.ev.forEach(function (e) {
+    if (S.live && S.live.event(e)) return;
     switch (e.t) {
       case 'q': dirtyQ = true; break;
       case 'good': SFX.good(e.streak); gainPop(e.gain, e.streak); okFlash(e.streak); dirtyQ = true; if (e.streak >= 3 && e.streak % 3 === 0) toast('연속 ' + e.streak + '번! 콤보 +1'); break;
@@ -146,16 +148,17 @@ function renderQ() {
     list.forEach(function (c, i) { var isR = q.reveal && i === CORE.curAi(q), b = el('button', 'ch' + (c.big ? ' emoC' : '') + (q.dis[i] ? ' wrong' : '') + (isR ? ' right' : '')); b.innerHTML = '<kbd>' + (i + 1) + '</kbd><span></span>'; b.children[1].textContent = c.t; b.disabled = !!q.dis[i] || !!q.reveal; b.onclick = function () { pickChoice(i); }; ch.appendChild(b); });
   } else {
     sl.className = q.letters ? 'slots letters' : 'slots words';
-    q.ans.forEach(function (t, i) { var s = el('span', 'sl' + (i < q.pos ? ' on' : i === q.pos ? ' cur' : '')); s.textContent = i < q.pos ? (q.disp && q.disp.length === q.ans.length ? q.disp[i] : t) : ''; sl.appendChild(s); });
+    q.ans.forEach(function (t, i) { var on = i < q.pos || q.reveal, s = el('span', 'sl' + (on ? ' on' : i === q.pos ? ' cur' : '')); s.textContent = on ? (q.disp && q.disp.length === q.ans.length ? q.disp[i] : t) : ''; sl.appendChild(s); });
     ch.className = 'tiles ' + (q.letters ? 'tl' : 'tw');
     var hi = -1; if (q.hint) for (var hj = 0; hj < q.tiles.length; hj++) if (!q.used[hj] && q.tiles[hj] === q.ans[q.pos]) { hi = hj; break; }
-    q.tiles.forEach(function (t, i) { var b = el('button', 'tile' + (q.used[i] ? ' used' : '') + (i === hi ? ' hint' : '')); b.textContent = t; b.onclick = function () { pickTile(i); }; ch.appendChild(b); });
+    q.tiles.forEach(function (t, i) { var b = el('button', 'tile' + (q.used[i] ? ' used' : '') + (i === hi ? ' hint' : '')); b.textContent = t; b.disabled = !!q.reveal; b.onclick = function () { pickTile(i); }; ch.appendChild(b); });
   }
   if (q.listen && !fb && !G.auto) setTimeout(function () { if (S.q === q) WD.say(q.say); }, 250);
 }
 WD.refreshQ = function () { dirtyQ = true; };
-function pickChoice(i) { var S = G.S, q = S.q; if (!q || G.paused || S.over || G.bot) return; var ok = CORE.answerPick(S, i); if (ok) { echoAfter(q); } dirtyQ = true; }
-function pickTile(i) { var S = G.S, q = S.q; if (!q || G.paused || S.over || G.bot) return; CORE.tapTile(S, i); if (S.q !== q) echoAfter(q); dirtyQ = true; }
+function early(S) { return S.live && S.t - S.qAt < .3; } /* 대결: 새 문제가 뜨자마자 잘못 눌린 것은 세지 않아요 */
+function pickChoice(i) { var S = G.S, q = S.q; if (!q || G.paused || S.over || G.bot || early(S)) return; var ok = CORE.answerPick(S, i); if (ok) { echoAfter(q); } dirtyQ = true; }
+function pickTile(i) { var S = G.S, q = S.q; if (!q || G.paused || S.over || G.bot || early(S)) return; CORE.tapTile(S, i); if (S.q !== q) echoAfter(q); dirtyQ = true; }
 function echoAfter(q) {
   var txt = q.show || ''; var e = $('#echo'); e.textContent = txt ? '✔ ' + txt : ''; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show');
   if (!q.listen && txt && !G.auto && (q.type === 'build' || q.k === 'pic' || q.k === 'mean' || q.k === 'first' || q.k === 'miss')) setTimeout(function () { WD.say(txt); }, 120);
@@ -203,11 +206,12 @@ function updateHud() {
   var S = G.S; if (!S) return; var h = '';
   for (var i = 0; i < S.maxH; i++) h += '<i class="hh' + (i < S.hearts ? '' : ' off') + '">' + ICON.heart + '</i>';
   if ($('#hearts').dataset.h !== h) { $('#hearts').innerHTML = h; $('#hearts').dataset.h = h; }
-  $('#eN').textContent = S.energy; var done = S.endless ? 0 : (S.kills + S.escaped) / Math.max(1, S.total); $('#prog i').style.width = Math.min(100, done * 100) + '%';
-  $('#progTxt').textContent = S.endless ? '파도 ' + S.endlessWave : S.bonus ? '잡은 수 ' + S.kills : '';
-  $$('#skills .sk').forEach(function (b) { var id = b.dataset.s, cost = CORE.SKILLS[id].cost, cd = S.cd[id]; b.classList.toggle('poor', S.energy < cost && cd <= 0); b.classList.toggle('cd', cd > 0); b.querySelector('.cdb').style.height = cd > 0 ? Math.min(100, cd / CORE.skillCd(S, id) * 100) + '%' : '0'; b.style.display = id === 'heal' && S.bonus ? 'none' : ''; });
-  var cb = $('#callBtn'), can = !S.endless && !S.over && S.si < S.spawns.length && S.enemies.length <= 1 && S.spawns[S.si].t - S.t >= 3; cb.style.display = can ? '' : 'none';
+  $('#eN').textContent = S.energy; var done = S.live ? S.live.prog : S.endless ? 0 : (S.kills + S.escaped) / Math.max(1, S.total); $('#prog i').style.width = Math.min(100, done * 100) + '%';
+  $('#progTxt').textContent = S.endless || S.live ? '파도 ' + (S.live ? S.live.wave : S.endlessWave) : S.bonus ? '잡은 수 ' + S.kills : '';
+  $$('#skills .sk').forEach(function (b) { var id = b.dataset.s, cost = CORE.SKILLS[id].cost, cd = S.cd[id]; b.classList.toggle('poor', S.energy < cost && cd <= 0); b.classList.toggle('cd', cd > 0); b.querySelector('.cdb').style.height = cd > 0 ? Math.min(100, cd / CORE.skillCd(S, id) * 100) + '%' : '0'; b.style.display = id === 'heal' && (S.bonus || S.live) ? 'none' : ''; });
+  var cb = $('#callBtn'), can = !S.endless && !S.live && !S.over && S.si < S.spawns.length && S.enemies.length <= 1 && S.spawns[S.si].t - S.t >= 3; cb.style.display = can ? '' : 'none';
   $$('#menu .tb[data-cost]').forEach(function (b) { b.classList.toggle('poor', S.energy < +b.dataset.cost); });
+  if (S.live) S.live.hud(S);
 }
 
 /* ---------- 끝 ---------- */
@@ -314,7 +318,7 @@ function frame(ts) {
   requestAnimationFrame(frame); var dt0 = Math.min(.1, (ts - last) / 1000 || 0); last = ts; tAnim += dt0;
   if (G.screen === 'title') { var hc = $('#hero'); if (hc.clientWidth > 10) { var dpr = Math.min(2, window.devicePixelRatio || 1), w = hc.clientWidth, h = hc.clientHeight; if (hc.width !== Math.round(w * dpr)) { hc.width = Math.round(w * dpr); hc.height = Math.round(h * dpr); } var c = hc.getContext('2d'), k = Math.max(w / 960, h / 540); c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (w - 960 * k) / 2, dpr * (h - 540 * k) / 2); heroStep(dt0); WD.drawArena(c, heroS, tAnim, { dt: dt0 }); } }
   else if (G.screen === 'game' && G.S) {
-    var S = G.S; if (!G.paused && !S.over) { var dt = dt0 * (G.fast || 1); while (dt > 1e-6 && !S.over) { var d = Math.min(.05, dt); dt -= d; if (G.bot) CORE.botTick(S, G.bot); else if (G.asplayer) driver(S); CORE.step(S, d); if (S.ev.length) handleEvents(S); } }
+    var S = G.S; if (!G.paused && !S.over) { var dt = S.live ? S.live.lag(S) : dt0 * (G.fast || 1); while (dt > 1e-6 && !S.over) { var d = Math.min(.05, dt); dt -= d; if (G.bot) CORE.botTick(S, G.bot); else if (G.asplayer) driver(S); CORE.step(S, d); if (S.ev.length) handleEvents(S); } }
     if (S.ev.length) handleEvents(S); if (dirtyQ) renderQ(); updateHud(); WD.render(S, tAnim, { selPad: menuPad, dt: dt0 });
     if (S.over && !G.reported) finish();
   }
@@ -329,6 +333,7 @@ $('#bShop').onclick = goShop; $('#rShop').onclick = goShop; $('#rFriend').onclic
 $('#rBack').onclick = function () { SFX.tap(); renderTitle(); show('title'); }; $('#sBack').onclick = function () { SFX.tap(); if (shopFrom === 'rounds') openRounds(sel.u); else { renderTitle(); show('title'); } };
 function goBack() { // 태블릿의 뒤로 가기는 한 화면씩 돌아가요
   if (G.screen === 'title') return false;
+  if (G.S && G.S.live) { closeMenu(); return true; } /* 대결 중에는 화면을 옮기지 않아요 */
   if (G.screen === 'shop') $('#sBack').onclick();
   else if (G.screen === 'game' && G.S && !G.S.over) { if (menuPad >= 0) closeMenu(); else pause(!G.paused); }
   else if (G.screen === 'game') openRounds(G.unit);
@@ -337,10 +342,10 @@ function goBack() { // 태블릿의 뒤로 가기는 한 화면씩 돌아가요
 }
 $$('#shop .tabs .gb').forEach(function (b) { b.onclick = function () { SFX.tap(); shopTab = b.dataset.t; renderShop(); }; });
 $('#bPause').onclick = function () { pause(true); }; $('#pResume').onclick = function () { pause(false); }; $('#pQuit').onclick = function () { pause(false); openRounds(G.unit); };
-function pause(on) { if (!G.S || G.S.over) return; G.paused = on; $('#pauseBox').classList.toggle('show', on); if (on) { try { speechSynthesis.cancel(); } catch (e) {} } }
+function pause(on) { if (!G.S || G.S.over || G.S.live) return; G.paused = on; $('#pauseBox').classList.toggle('show', on); if (on) { try { speechSynthesis.cancel(); } catch (e) {} } }
 document.addEventListener('visibilitychange', function () { if (document.hidden && G.screen === 'game' && G.S && !G.S.over && G.auto === null) pause(true); });
 document.addEventListener('keydown', function (ev) {
-  if (G.screen !== 'game' || !G.S || G.bot || ev.ctrlKey || ev.metaKey || ev.altKey) return; var S = G.S, q = S.q, k = ev.key;
+  if (G.screen !== 'game' || !G.S || G.bot || ev.ctrlKey || ev.metaKey || ev.altKey) return; var S = G.S, q = S.q, k = ev.key; if (S.live && S.live.wet()) return;
   if (k === 'Escape') { if (menuPad >= 0) closeMenu(); else pause(!G.paused); return; } if (G.paused || S.over) return;
   if (k === ' ') { ev.preventDefault(); if (q && q.say) WD.say(q.say); return; }
   if (menuPad >= 0) { var m = '1234'.indexOf(k); if (m >= 0) { var T = S.towers[menuPad]; if (!T) { var ty = CORE.TORDER[m]; if (S.unlocked.indexOf(ty) >= 0 && CORE.build(S, menuPad, ty)) closeMenu(); } else if (k === '1') { CORE.upgrade(S, menuPad); openMenu(menuPad); } else if (k === '2') { CORE.sell(S, menuPad); closeMenu(); } return; } }
@@ -351,6 +356,8 @@ document.addEventListener('keydown', function (ev) {
   else if (q.letters && /^[a-z]$/i.test(k)) { var want = q.ans[q.pos], ti = -1; for (var j = 0; j < q.tiles.length; j++) if (!q.used[j] && q.tiles[j] === k.toLowerCase()) { ti = j; if (q.tiles[j] === want) break; } if (ti >= 0) pickTile(ti); }
   else if (q.words && /^[1-9]$/.test(k)) { var idx = +k - 1; if (idx < q.tiles.length) pickTile(idx); }
 });
+
+WD.ui = { sel: sel, show: show, renderTitle: renderTitle, closeMenu: closeMenu, banner: banner, toast: toast, gainPop: gainPop, okFlash: okFlash, shake: shake, skillFace: skillFace }; /* 대결판(live-mode.js)이 쓰는 것 */
 
 /* ---------- 시작 ---------- */
 (function init() {
