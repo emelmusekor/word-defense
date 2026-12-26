@@ -5,7 +5,7 @@ var QG = window.QG, CORE = window.CORE, A = window.ART, C = window.ENG_CONTENT;
 var $ = function (s) { return document.querySelector(s); };
 var WD = window.WD = {};
 window.__err = [];
-window.onerror = function (m, s, l) { (window.__err = window.__err || []).push(m + ' @' + (s || '').split('/').pop() + ':' + l); document.title = 'ERR ' + m + ' @' + (s || '').split('/').pop() + ':' + l; };
+window.onerror = function (m, s, l) { (window.__err = window.__err || []).push(m + ' @' + (s || '').split('/').pop() + ':' + l); if (/[?&](auto|selftest|asplayer)/.test(location.search)) document.title = 'ERR ' + m + ' @' + (s || '').split('/').pop() + ':' + l; };
 var rnd = function (n) { return Math.floor(Math.random() * n); };
 
 /* ---------- 저장 ---------- */
@@ -49,9 +49,9 @@ var SFX = WD.SFX = {
   buy: function () { tone(784, .1, 'triangle', .09); tone(1175, .14, 'triangle', .09, 0, .08); }
 };
 var enVoice = null, ttsState = 'unknown', ttsDead = false, ttsHeard = false, G = WD.G = { screen: 'title', S: null, bot: null, auto: null, paused: false, grade: 4, unit: 1, ri: 0, fast: 1 };
-function pickVoice() { if (!('speechSynthesis' in window)) { ttsState = 'none'; return; } var v = speechSynthesis.getVoices(); if (!v.length) return; var en = v.filter(function (x) { return /^en[-_]/i.test(x.lang); }); if (!en.length) { ttsState = 'none'; return; }
+function pickVoice() { if (!window.speechSynthesis) { ttsState = 'none'; return; } var v = speechSynthesis.getVoices(); if (!v.length) return; var en = v.filter(function (x) { return /^en[-_]/i.test(x.lang); }); if (!en.length) { ttsState = 'none'; return; }
   enVoice = en.filter(function (x) { return /en[-_]US/i.test(x.lang) && /(Google|Samantha|Aria|Jenny|Zira|Natural)/i.test(x.name); })[0] || en.filter(function (x) { return /en[-_]US/i.test(x.lang); })[0] || en[0]; ttsState = 'ok'; }
-if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; setTimeout(pickVoice, 1200); } else ttsState = 'none';
+if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; setTimeout(pickVoice, 1200); } else ttsState = 'none';
 WD.say = function (text) {
   if (!text || !sndOn || ttsState === 'none' || auto !== null) return;
   try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text.replace(/\bTV\b/g, 'T V')); u.lang = 'en-US'; if (enVoice) u.voice = enVoice; u.rate = G.grade === 6 ? .92 : .8; u.pitch = 1.05;
@@ -60,7 +60,7 @@ WD.say = function (text) {
     speechSynthesis.speak(u); } catch (e) {}
 };
 WD.listenText = function () { return !sndOn || ttsState === 'none' || ttsDead || !!store.get('lt', false) || /[?&]nosound\b/.test(location.search); };
-WD.sndOn = function () { return sndOn; }; WD.setSnd = function (v) { sndOn = v; store.set('snd', v); if (!v) { try { speechSynthesis.cancel(); } catch (e) {} } };
+WD.sndOn = function () { return sndOn; }; WD.setSnd = function (v, once) { sndOn = v; if (!once) store.set('snd', v); if (!v) { try { speechSynthesis.cancel(); } catch (e) {} } };
 
 /* ---------- 판 시작 ---------- */
 function assistOf(g, u, ri, endless) { if (endless || G.auto !== null) return 0; var f = fails[g + '-' + u + '-' + ri] || 0; return f >= 4 ? 3 : f >= 3 ? 2 : f >= 2 ? 1 : 0; }

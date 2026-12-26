@@ -175,7 +175,7 @@ function gainFor(S, q, first) {
   return g;
 }
 function penalty(S) {
-  S.streak = 0; S.wrongN++;
+  S.streak = 0; S.wrongN++; if (S.q && S.q.show) { S.miss = S.miss || []; if (S.miss.indexOf(S.q.show) < 0) S.miss.push(S.q.show); }
   var calm = S.fid === 'calm' || S.assist >= 3;
   S.energy = Math.max(0, S.energy - (calm ? 1 : 2)); S.surge = Math.max(S.surge, calm ? 1.6 : 3); S.ev.push({ t: 'bad' });
 }
@@ -198,6 +198,8 @@ function answerPick(S, i) {
 }
 function tapTile(S, i) {
   var q = S.q; if (S.over || !q || q.type !== 'build' || q.used[i]) return false;
+  var go = q.paths ? q.paths.filter(function (p) { return p.t[q.pos] === q.tiles[i] && p.t.slice(0, q.pos).join('|') === q.ans.slice(0, q.pos).join('|'); }) : [];
+  if (go.length && go[0].t[q.pos] !== q.ans[q.pos]) { q.ans = go[0].t; q.disp = go[0].d; }
   if (q.tiles[i] === q.ans[q.pos]) { q.used[i] = true; q.pos++; q.hint = 0; S.ev.push({ t: 'tile' }); if (q.pos >= q.ans.length) correct(S); return true; }
   q.wrong++; penalty(S); q.hint = S.t + 1.2; S.ev.push({ t: 'tilebad', i: i }); return false;
 }
