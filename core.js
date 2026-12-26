@@ -116,7 +116,7 @@ function newRun(o) {
     fid: fid, friendIdx: o.friend == null ? -1 : o.friend, assist: as, perm: o.perm || { near: 0, far: 0, slow: 0, splash: 0 }, unlocked: o.unlocked || ['near', 'far', 'slow'],
     mast: o.mast || {}, maxH: 4 + (fid === 'heart' ? 1 : 0) + (as >= 2 ? 1 : 0), towers: [], enemies: [], fx: [], ev: [], uid: 1,
     energy: TUNE.startE + (fid === 'energy' ? 5 : 0) + (as >= 1 ? 5 : 0), streak: 0, leaks: 0, kills: 0, escaped: 0, goldKilled: 0, coins: 0, surge: 0, freeze: 0, calm: 0,
-    cd: { freeze: 0, blast: 0, heal: 0 }, got: {}, redo: 0, redoQ: [], recent: [], qn: 0, q: null, earned: 0, spent: 0, answered: 0, wrongN: 0, wave: 0,
+    cd: { freeze: 0, blast: 0, heal: 0 }, got: {}, redo: 0, redoQ: [], recent: [], qn: 0, q: null, earned: 0, spent: 0, answered: 0, okN: 0, wrongN: 0, wave: 0,
     crate: null, events: [], si: 0, spawnEnd: 0, mult: hpMul(g, o.endless ? 8 : ri) * (as >= 3 ? .8 : 1), revUnits: null, nc: g === 6 && ri >= 8 ? 4 : 3, lastCall: -9
   };
   S.hearts = S.maxH;
@@ -151,6 +151,10 @@ function skillCd(S, id) { return SKILLS[id].cd * (S.fid === 'skill' ? .7 : 1); }
 
 /* ---------- 문제 흐름 ---------- */
 function curAi(q) { return q.useFb && q.fb ? q.fb.ai : q.ai; }
+/* 화면에서 읽을 영어 글자 수 */
+function loadOf(q) { return ENGR.extra([q.text].concat(q.type === 'pick' ? q.choices.map(function (c) { return c.t; }) : q.tiles.join(' ')), 1, 999); }
+/* 적이 오는 빠르기: 천천히 읽고 푸는 학생에게는 적도 천천히 와요. 손을 놓으면 제 빠르기로 돌아가요 */
+function waveRate(S) { var p = S.pace || 0; return S.bonus || p <= 6 || S.t - S.qAt > Math.max(20, p * 1.8) ? 1 : Math.max(.4, 6 / p); }
 function nextQ(S) {
   var q = null, spec = S.spec, due = S.redoQ.length && S.redoQ[0].due <= S.qn;
   if (due) { var r = S.redoQ.shift(); q = JSON.parse(JSON.stringify(r.q)); q.again = 1; q.reveal = 0; q.hint = 0; q.wrong = 0; q.pos = 0; q.used = []; q.dis = {}; if (q.type === 'pick') { var right = q.choices[q.ai]; q.choices = QG.shuffle(q.choices, S.rng); q.ai = q.choices.indexOf(right) < 0 ? q.choices.map(function (c) { return c.t; }).indexOf(right.t) : q.choices.indexOf(right); if (q.fb) { var fr = q.fb.choices[q.fb.ai]; q.fb.choices = QG.shuffle(q.fb.choices, S.rng); q.fb.ai = q.fb.choices.map(function (c) { return c.t; }).indexOf(fr.t); } } }
@@ -160,15 +164,18 @@ function nextQ(S) {
     var mast = S.mast; q = QG.make(S.g, S.u, kind, S.rng, { nc: S.nc, avoid: avoid, revUnits: S.revUnits, prefer: null });
     for (var tries = 0; tries < 4 && q && S.recent.indexOf(q.key) >= 0; tries++) q = QG.make(S.g, S.u, kind, S.rng, { nc: S.nc, avoid: avoid, revUnits: S.revUnits });
     if (q && mast[q.key] && S.rng() < .5) { var q2 = QG.make(S.g, S.u, kind, S.rng, { nc: S.nc, avoid: avoid, revUnits: S.revUnits }); if (q2 && !mast[q2.key]) q = q2; }
+    for (tries = 0; tries < 8 && S.qn < 2 && loadOf(q) > 60; tries++) { var q3 = QG.make(S.g, S.u, kinds[Math.floor(S.rng() * kinds.length)], S.rng, { nc: S.nc, avoid: avoid, revUnits: S.revUnits }); if (q3 && loadOf(q3) < loadOf(q)) q = q3; } /* 처음 두 문제는 짧은 것으로 */
     q.wrong = 0; q.pos = 0; q.used = []; q.dis = {};
   }
-  S.q = q; S.qn++; S.recent.push(q.key); if (S.recent.length > 7) S.recent.shift();
+  S.q = q; S.qAt = S.t; S.qn++; S.recent.push(q.key); if (S.recent.length > 7) S.recent.shift();
   S.ev.push({ t: 'q' });
 }
 var ECAP = 40;
 function addE(S, n) { S.energy += n; S.earned += n; if (S.energy > ECAP) { var o = S.energy - ECAP; S.energy = ECAP; var c = Math.ceil(o / 2); S.coins += c; S.overC = (S.overC || 0) + c; S.ev.push({ t: 'over', c: c }); } }
+/* 열에 다섯도 못 맞히면 에너지가 절반도 안 나와요(아무거나 찍어서는 못 이기게) */
+function tierOf(S, q) { var n = S.okN + S.wrongN; return n >= 5 && S.okN / n < .45 ? Math.max(1, Math.round(q.tier * .4)) : q.tier; }
 function gainFor(S, q, first) {
-  var g = q.tier; if (!first) g = 1;
+  var g = tierOf(S, q); if (!first) g = q.type === 'build' && q.wrong < 3 ? Math.max(1, Math.round(g * (q.wrong === 1 ? .6 : .3))) : 1; /* 맞추기에서 한두 번 잘못 눌러도 조금은 받아요 */
   if (S.streak >= 3 && first) g += 1;
   if (S.fid === 'gain') g = Math.round(g * 1.2 + .01);
   if (S.bonus) g *= 2;
@@ -181,8 +188,8 @@ function penalty(S) {
 }
 function correct(S) {
   var q = S.q, first = q.wrong === 0, gain = gainFor(S, q, first);
-  addE(S, gain); S.answered++;
-  if (first) { S.streak++; if (!S.got[q.key]) S.got[q.key] = 1; if (q.again) S.redo++; }
+  addE(S, gain); S.answered++; S.badRow = 0;
+  if (first) { S.okN++; S.pace = S.pace ? S.pace * .6 + (S.t - S.qAt) * .4 : S.t - S.qAt; S.streak++; if (!S.got[q.key]) S.got[q.key] = 1; if (q.again) S.redo++; }
   else { S.streak = 0; if (!q.again) S.redoQ.push({ q: JSON.parse(JSON.stringify(q)), due: S.qn + 3 }); }
   S.ev.push({ t: 'good', gain: gain, streak: S.streak, hard: !!q.swapped });
   if (!S.bonus) bossStrike(S, first);
@@ -192,7 +199,8 @@ function answerPick(S, i) {
   var q = S.q; if (S.over || !q || q.type !== 'pick' || q.dis[i] || q.reveal) return false;
   if (i === curAi(q)) { correct(S); return true; }
   /* 틀리면: 정답을 잠깐 보여 주고 다음 문제로 (같은 문제는 몇 문제 뒤에 다시) */
-  q.dis[i] = 1; q.wrong++; penalty(S); q.reveal = S.t + 1.1;
+  /* 이어서 틀리면 정답을 더 오래 보여 줘요(아무거나 찍어서는 못 이기게) */
+  q.dis[i] = 1; q.wrong++; penalty(S); S.badRow = (S.badRow || 0) + 1; q.reveal = S.t + 1.1 + Math.min(4, S.badRow - 1) * 1.3;
   if (!q.again) S.redoQ.push({ q: JSON.parse(JSON.stringify(q)), due: S.qn + 3 });
   return false;
 }
@@ -235,7 +243,7 @@ function useSkill(S, id) {
 function callWave(S) { /* 먼저 부르기: 다음 적이 올 때까지 기다리지 않아요 */
   if (S.over || S.endless || S.si >= S.spawns.length || S.enemies.length > 1) return false;
   var nxt = S.spawns[S.si].t; if (nxt - S.t < 3) return false;
-  var skip = nxt - S.t - .5; S.t += skip; S.spawns.slice(S.si).forEach(function (s) { s.t -= skip; }); S.spawnEnd -= skip; S.events.forEach(function (e) { e.t -= skip; });
+  var skip = nxt - S.t - .5; S.t += skip; S.qAt += skip; S.spawns.slice(S.si).forEach(function (s) { s.t -= skip; }); S.spawnEnd -= skip; S.events.forEach(function (e) { e.t -= skip; });
   addE(S, 3); S.ev.push({ t: 'call' }); return true;
 }
 function tapCrate(S) {
@@ -266,6 +274,8 @@ function die(S, e) {
 }
 function step(S, dt) {
   if (S.over) return; S.t += dt;
+  var lag = dt * (1 - waveRate(S));
+  if (lag > 0) { for (var sk = S.si; sk < S.spawns.length; sk++) S.spawns[sk].t += lag; S.spawnEnd += lag; if (S.waveAt) S.waveAt += lag; S.events.forEach(function (e) { if (!e.done) e.t += lag; }); }
   if (S.surge > 0) S.surge -= dt; if (S.freeze > 0) S.freeze -= dt; if (S.calm > 0) S.calm -= dt;
   for (var id in S.cd) if (S.cd[id] > 0) S.cd[id] -= dt;
   if (S.q && S.q.reveal && S.t >= S.q.reveal) nextQ(S);
@@ -377,5 +387,5 @@ function simulate(o, mode) {
   return S;
 }
 
-root.CORE = { ECAP: ECAP, TUNE: TUNE, AW: AW, AH: AH, mapFor: mapFor, posAt: posAt, TOWERS: TOWERS, TORDER: TORDER, ENEMIES: ENEMIES, SKILLS: SKILLS, FRIENDS: FRIENDS, newRun: newRun, step: step, answerPick: answerPick, tapTile: tapTile, clearTiles: clearTiles, undoTile: undoTile, hardSwap: hardSwap, build: build, upgrade: upgrade, sell: sell, useSkill: useSkill, callWave: callWave, tapCrate: tapCrate, tstat: tstat, buildCost: buildCost, upCost: upCost, maxLv: maxLv, skillCd: skillCd, curAi: curAi, botNew: botNew, botTick: botTick, simulate: simulate, hpMul: hpMul, BOTS: BOTS, LVMUL: LVMUL };
+root.CORE = { ECAP: ECAP, TUNE: TUNE, AW: AW, AH: AH, mapFor: mapFor, posAt: posAt, TOWERS: TOWERS, TORDER: TORDER, ENEMIES: ENEMIES, SKILLS: SKILLS, FRIENDS: FRIENDS, newRun: newRun, step: step, answerPick: answerPick, tapTile: tapTile, clearTiles: clearTiles, undoTile: undoTile, hardSwap: hardSwap, build: build, upgrade: upgrade, sell: sell, useSkill: useSkill, callWave: callWave, tapCrate: tapCrate, tstat: tstat, buildCost: buildCost, upCost: upCost, maxLv: maxLv, skillCd: skillCd, curAi: curAi, botNew: botNew, botTick: botTick, simulate: simulate, tierOf: tierOf, hpMul: hpMul, BOTS: BOTS, LVMUL: LVMUL };
 })(typeof window !== 'undefined' ? window : globalThis);

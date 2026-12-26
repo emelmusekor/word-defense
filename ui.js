@@ -126,7 +126,7 @@ function renderQ() {
   var S = G.S, q = S && S.q; if (!q) return; dirtyQ = false;
   var fb = q.fb && WD.listenText(); q.useFb = !!fb;
   var p = $('#qp'); p.className = 'k-' + q.k + ' t-' + q.type + (q.swapped ? ' hardq' : '');
-  var gainTxt = '+' + (q.tier * (S.bonus ? 2 : 1)) + '<i>' + ICON.bolt + '</i>';
+  var gainTxt = '+' + (CORE.tierOf(S, q) * (S.bonus ? 2 : 1)) + '<i>' + ICON.bolt + '</i>';
   $('#qgain').innerHTML = gainTxt;
   var hb = $('#hardBtn'); hb.style.visibility = (!q.swapped && q.type === 'pick' && q.wrong === 0 && S.spec.hard && !S.over) ? 'visible' : 'hidden';
   var emo = q.emo || '', text = q.text || '', sub = q.sub || '', pat = q.pat || '';

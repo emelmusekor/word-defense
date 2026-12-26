@@ -78,6 +78,8 @@ function wordDistractors(g, u, w, n, rng, emo) { // emo: 그림으로 묻는 문
     var cand = t[0].filter(function (x) { return t[1](x) && !out.some(function (o) { return o.en === x.en; }); });
     out = out.concat(byLen(cand, w.en.length, rng, function (x) { return x.en; }).slice(0, n - out.length));
   });
+  /* 정답만 길면 길이로 찍을 수 있어서, 하나는 정답만큼 긴 낱말로 */
+  if (out.length > 1 && out.every(function (x) { return x.en.length < w.en.length; })) { var lg = all.filter(function (x) { return x.en.length >= w.en.length && x.en.length <= w.en.length + 2 && sc(x) && mu(x); }); if (lg.length) out[out.length - 1] = pick(lg, rng); }
   return out;
 }
 function mkPick(base, rightText, wrongTexts, rng, extra) {
